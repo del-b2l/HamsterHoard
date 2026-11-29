@@ -54,7 +54,7 @@ static Config parse_args(int argc, char** argv) {
         else if (a == "--csv") c.csv = value();
         else if (a == "--help") {
             std::cout << "--cities N --population N --generations N --threads N "
-                         "--migration-interval N --migration-count N --seed N"
+                         "--migration-interval N --migration-count N --seed N "
                          "--output FILE --csv FILE\n";
             std::exit(0);
         }
