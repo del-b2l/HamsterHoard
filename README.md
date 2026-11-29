@@ -89,6 +89,7 @@ The `--population` value is **per rank**, so the total population is ranks × po
 | `--migration-interval` | 25 | Generations between migrations |
 | `--migration-count` | 1 | Routes sent per migration |
 | `--seed` | 42 | Random seed |
+| `--delay-ms` | 0 | Pause after each generation, to slow the run for the visualization. Leave at 0 for benchmarks |
 | `--output` | none | Path for JSON snapshots (used by Godot) |
 | `--csv` | none | Append the final result to a CSV file |
 
@@ -194,11 +195,14 @@ HamsterHoard/
 
 ## Author
 
-★ **Batool Kazmi** / **@del-b2l** (23K-0672)
 
-★ CS 3006 Parallel and Distributed Computing, FAST-NUCES Karachi
-
+★ **Batool Kazmi** / [@del-b2l](https://github.com/del-b2l) (23K-0672)<br>
+★ CS 3006 Parallel and Distributed Computing, FAST-NUCES Karachi<br>
 ★ Instructor: Mr. Muhammad Kashif
+
+## Acknowledgements
+
+★ Sprites used do not belong to me. They're not used for commercial purposes or to make a profit.
 
 ## License
 
