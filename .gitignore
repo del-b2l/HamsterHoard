@@ -1,4 +1,4 @@
-engine/build/
+build/
 godot/.godot/
 godot/user://
 *.tmp
