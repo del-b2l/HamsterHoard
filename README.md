@@ -1,287 +1,205 @@
 # HamsterHoard 🐹
 
-**A hybrid parallel Genetic Algorithm for the Traveling Salesman Problem (TSP)**
+**Colonies, Cheeks, and Convergence: a hybrid MPI + OpenMP island-model genetic algorithm for the Traveling Salesman Problem**
 
-HamsterHoard is a parallel-computing project that solves the Traveling Salesman Problem using a Genetic Algorithm (GA). The project combines **MPI** and **OpenMP** to explore parallel execution and performance improvements.
+<p align="left">
+  <img src="docs/images/HamsterHoard.gif" width="350" alt="Godot visualization of HamsterHoard: hamsters walking along the best route found so far">
+</p>
 
-The C++ engine performs the genetic algorithm computations, while Godot 4 provides a 3D visualization of the cities and the best route found.
+HamsterHoard solves the Traveling Salesman Problem (TSP) with a genetic algorithm (GA) written in C++. Each **MPI process** is an island (a hamster colony) with its own population, and **OpenMP threads** share the work inside each island. A Godot 4.7 application shows the best route improving live.
+
+**Headline result (1,500 cities, 2-core laptop):** the best configuration (4 MPI ranks × 1 thread) is **2.87× faster** than the sequential baseline, and splitting the population across islands gave routes about **9% shorter**.
 
 ## Features
 
-- Genetic Algorithm for the Traveling Salesman Problem
-- MPI island model with multiple populations
-- Periodic migration of individuals between MPI ranks
-- OpenMP parallelization within MPI ranks
-- Hybrid MPI + OpenMP execution
-- C++ engine integrated with Godot 4
-- JSON snapshot communication between the engine and Godot
-- Benchmarking of sequential and parallel configurations
-- Runtime, speedup, and parallel efficiency analysis
+- Genetic algorithm for the TSP: tournament selection (4 candidates), ordered crossover, swap/inversion mutation (probability 0.25), and elitism
+- MPI island model with ring migration of the best route (default: every 25 generations)
+- OpenMP parallel fitness evaluation and offspring generation inside each island
+- Sequential, OpenMP-only, MPI-only, and hybrid MPI + OpenMP execution
+- JSON snapshots that the Godot visualization reads
+- Headless benchmark scripts and a graph script (runtime, speedup, efficiency, solution quality)
 
-## Project Architecture
+## Architecture
 
-HamsterHoard consists of three main components:
+<p align="center">
+  <img src="docs/images/island_ring_illust.png" width="640" alt="Island-model design: MPI ranks in a ring, each with OpenMP threads inside, passing their best route to the next island">
+</p>
 
-### 1. C++ Genetic Algorithm Engine
+1. **C++ engine** (`engine/`): runs the GA. All islands use the same city set but start from different random populations. Every 25 generations each island sends its best route to the next island in the ring (`MPI_Sendrecv`), and the received route replaces the weakest member if it is better.
+2. **MPI + OpenMP**: MPI gives one island per process. OpenMP parallelizes the two heavy loops inside each island (fitness evaluation and offspring generation), with one random number generator per thread.
+3. **Godot visualization** (`godot/`): starts the engine, reads its JSON snapshot twice a second, and draws the cities and the best route. Hamster sprites walk along the route.
 
-The engine implements the Genetic Algorithm using:
-
-- Population initialization
-- Tournament selection
-- Ordered crossover
-- Mutation
-- Elitism
-- Fitness evaluation based on route distance
-
-Each individual represents a possible route through the cities.
-
-### 2. MPI and OpenMP
-
-MPI is used to implement an island model. Each MPI rank maintains its own population and periodically exchanges individuals with other ranks.
-
-OpenMP parallelizes computationally intensive work within each MPI rank.
-
-The project supports:
-
-- Sequential execution
-- OpenMP execution
-- MPI execution
-- Hybrid MPI + OpenMP execution
-
-### 3. Godot 4 Visualization
-
-Godot is used to visualize the TSP problem in 3D.
-
-The C++ engine communicates with Godot through a JSON snapshot file. The engine writes information about the current best solution, and Godot reads the snapshot to update the visualization.
-
-## Technologies Used
-
-- C++
-- MPI / Microsoft MPI
-- OpenMP
-- CMake
-- Godot 4
-- GDScript
-- JSON
-- PowerShell
+The engine writes a snapshot every 5 generations when `--output` is set. Benchmarks run without `--output`, so file writing never affects timing.
 
 ## Requirements
 
-The project was developed and tested on Windows.
+Developed and tested on Windows.
 
-Required software:
-
-- Windows 10 or Windows 11
-- Visual Studio Build Tools with the C++ build tools
-- MSVC C++ compiler
+- Windows 10 or 11
+- Visual Studio Build Tools with the MSVC C++ compiler
 - CMake
-- Microsoft MPI
-- Godot 4
+- Microsoft MPI (runtime and SDK)
+- Godot 4.7
+- Python 3 with `pandas` and `matplotlib` (only for the graph script)
 
-Make sure the following commands are available in your development environment:
+Check that these work in your terminal:
 
-```bash
+```bat
 cmake --version
 cl
 mpiexec
 ```
 
-## Building the C++ Engine
+## Build the engine
 
-### 1. Clone the repository
-
-```bash
-git clone <YOUR_GITHUB_REPOSITORY_URL>
-cd HamsterHoard
-```
-
-Replace the repository URL with your GitHub repository URL.
-
-### 2. Configure the project
-
-Open the **Developer Command Prompt for Visual Studio**.
-
-Navigate to the project directory:
+Open the **x64 Native Tools Command Prompt for VS**, then:
 
 ```bat
 cd /d path\to\HamsterHoard
-```
-
-Configure the CMake project:
-
-```bat
 cmake -S engine -B engine/build
-```
-
-### 3. Build the Release version
-
-```bat
 cmake --build engine/build --config Release
 ```
 
-After a successful build, the executable should be located at:
+The executable is created at `engine/build/Release/hamsterhoard.exe`. Always benchmark the **Release** build.
 
-```text
-engine/build/Release/hamsterhoard.exe
-```
-
-## Running the Engine
-
-### Sequential execution
-
-Run the engine with one MPI rank and one OpenMP thread:
+## Run the engine
 
 ```bat
+:: Sequential
 engine\build\Release\hamsterhoard.exe --cities 80 --population 120 --generations 200 --threads 1 --seed 42
-```
 
-### OpenMP execution
-
-Run with one MPI rank and two OpenMP threads:
-
-```bat
+:: OpenMP only (2 threads)
 engine\build\Release\hamsterhoard.exe --cities 80 --population 120 --generations 200 --threads 2 --seed 42
-```
 
-### MPI execution
-
-Run with two MPI ranks and one thread per rank:
-
-```bat
+:: MPI only (2 ranks)
 mpiexec -n 2 engine\build\Release\hamsterhoard.exe --cities 80 --population 60 --generations 200 --threads 1 --seed 42
-```
 
-### Hybrid MPI + OpenMP execution
-
-Run with two MPI ranks and two OpenMP threads per rank:
-
-```bat
+:: Hybrid (2 ranks x 2 threads)
 mpiexec -n 2 engine\build\Release\hamsterhoard.exe --cities 80 --population 60 --generations 200 --threads 2 --seed 42
 ```
 
-In MPI execution, the population value is the population maintained by each rank. Therefore, the total population is:
+The `--population` value is **per rank**, so the total population is ranks × population per rank.
 
-**Total population = MPI ranks × population per rank**
+| Option | Default | Meaning |
+|---|---:|---|
+| `--cities` | 80 | Number of random cities |
+| `--population` | 120 | Population per MPI rank |
+| `--generations` | 200 | Number of generations |
+| `--threads` | 1 | OpenMP threads per rank |
+| `--migration-interval` | 25 | Generations between migrations |
+| `--migration-count` | 1 | Routes sent per migration |
+| `--seed` | 42 | Random seed |
+| `--output` | none | Path for JSON snapshots (used by Godot) |
+| `--csv` | none | Append the final result to a CSV file |
 
-## JSON Snapshot for Godot
+## Run the visualization
 
-The engine can write JSON snapshots for the Godot visualization.
+1. Build the engine (above).
+2. Open `godot/project.godot` in Godot 4.7 and run it.
+3. In the left panel, set MPI ranks, OpenMP threads per rank, cities, population per rank and generations, then press **Start**.
 
-Example:
-
-```bat
-engine\build\Release\hamsterhoard.exe --cities 80 --population 120 --generations 200 --threads 1 --seed 42 --output snapshot.json
-```
-
-The snapshot file is created or updated by the C++ engine during execution, depending on the snapshot-writing configuration.
-
-Godot reads the JSON snapshot to obtain information about the current best route and update the visualization.
-
-Make sure the output path used by the C++ engine matches the path expected by the Godot project.
+The panel's **C++ executable** and **MPI launcher** fields default to `engine/build/Release/hamsterhoard.exe` and `mpiexec.exe`. Change them if your paths differ.
 
 ## Benchmarking
 
-The project includes benchmark scripts for comparing sequential and parallel execution.
+Two workloads were used. The total population is fixed and split evenly across MPI ranks, so every configuration does the same amount of work per generation.
 
-The benchmark evaluates different MPI and OpenMP configurations using a fixed workload.
+| Benchmark | Cities | Total population | Generations | Seeds | Script |
+|---|---:|---:|---:|---|---|
+| A (main) | 1,500 | 1,000 | 1,500 | 42–49 (8 runs) | `benchmark/run_benchmark.ps1` |
+| B (large) | 5,000 | 2,000 | 1,000 | 42–44 (3 runs) | `benchmark/run_benchmark_large.ps1` |
 
-Example workload:
+Configurations are written as MPI ranks × OpenMP threads: 1×1 (sequential baseline), 1×2, 1×4, 2×1, 2×2 and 4×1.
 
-| Parameter | Value |
-|---|---:|
-| Cities | 500 |
-| Total population | 300 |
-| Generations | 750 |
-| Seeds | 42–51 |
+**Method:** a 20 s cooldown between runs, a Release build, no other programs running, and the laptop plugged in. Runtime is the **median** across seeds. Speedup is the 1×1 time of the same seed divided by the configuration's time, then the median is taken. Efficiency is speedup divided by (ranks × threads).
 
-The benchmark configurations include:
+Run a benchmark, then make the graphs:
 
-- 1 MPI rank × 1 thread
-- 1 MPI rank × 2 threads
-- 1 MPI rank × 4 threads
-- 2 MPI ranks × 1 thread
-- 2 MPI ranks × 2 threads
-- 4 MPI ranks × 1 thread
+```powershell
+.\benchmark\run_benchmark.ps1
+python make_graphs.py results\big\big_benchmark_raw_new.csv
+```
 
-Benchmark results are analyzed using runtime, speedup, and parallel efficiency.
-
-### Performance Metrics
-
-Speedup is calculated as:
-
-**Speedup = Sequential runtime / Parallel runtime**
-
-Parallel efficiency is calculated as:
-
-**Efficiency = Speedup / Number of workers × 100%**
-
-The benchmark measures the C++ engine separately from Godot rendering. Snapshot writing is disabled during performance measurements to reduce file I/O overhead.
-
-## Hardware
-
-The benchmark environment used:
-
-- CPU: Intel Core i7-7600U
-- Physical cores: 2
-- Logical processors: 4
-- Operating system: Windows
-- Compiler: MSVC
-- Build configuration: Release
-
-Performance results may vary depending on the hardware, compiler, operating system, and system load.
+`make_graphs.py` writes `runtime.png`, `speedup.png`, `efficiency.png`, `quality.png` and `summary_median.csv` next to the input CSV.
 
 ## Results
 
-The project evaluates the performance of sequential and parallel execution using:
+**Hardware:** Dell Latitude 5289, Intel Core i7-7600U (2 physical cores, 4 logical processors), Windows, MSVC, Release build.
 
-- Runtime comparison
-- Speedup graph
-- Parallel efficiency graph
+### Benchmark A: 1,500 cities
 
-The results demonstrate how MPI and OpenMP affect performance and how communication overhead, synchronization, and hardware limitations influence parallel scaling.
+| Config | Median time (s) | Speedup | Efficiency (%) | Best distance (mean ± std) |
+|---|---:|---:|---:|---:|
+| 1×1 (baseline) | 36.06 | 1.00 | 100 | 34,062 ± 641 |
+| 1×2 | 19.51 | 1.83 | 91 | 33,813 ± 419 |
+| 2×1 | 18.70 | 1.91 | 95 | 31,867 ± 353 |
+| 1×4 | 13.53 | 2.62 | 65 | 33,999 ± 539 |
+| 2×2 | 13.26 | 2.70 | 68 | 32,086 ± 392 |
+| 4×1 | 12.44 | 2.87 | 72 | 30,960 ± 279 |
 
-Benchmark CSV files and graphs are available in the project's results directory.
+<p align="center">
+  <img src="results/big/speedup.png" width="48%" alt="Speedup, Benchmark A">
+  <img src="results/big/quality.png" width="48%" alt="Solution quality, Benchmark A">
+</p>
 
-## Repository Structure
+### Benchmark B: 5,000 cities
+
+| Config | Median time (s) | Speedup | Efficiency (%) | Best distance (mean ± std) |
+|---|---:|---:|---:|---:|
+| 1×1 (baseline) | 159.43 | 1.00 | 100 | 165,304 ± 1,183 |
+| 1×2 | 95.65 | 1.67 | 84 | 164,691 ± 1,720 |
+| 2×1 | 91.76 | 1.73 | 87 | 153,105 ± 1,868 |
+| 1×4 | 76.20 | 2.09 | 52 | 164,385 ± 144 |
+| 2×2 | 66.80 | 2.38 | 60 | 154,895 ± 641 |
+| 4×1 | 72.85 | 2.38 | 59 | 151,156 ± 1,607 |
+
+<p align="center">
+  <img src="results/large/speedup.png" width="48%" alt="Speedup, Benchmark B">
+  <img src="results/large/quality.png" width="48%" alt="Solution quality, Benchmark B">
+</p>
+
+### What the results show
+
+- Scaling is close to ideal up to the 2 physical cores (84–95% efficiency at 2 workers).
+- At 4 workers efficiency falls to 52–72%, because the 4 logical processors are 2 cores with Hyper-Threading.
+- More islands give shorter routes (about 9% shorter for 4×1 in both benchmarks), while threads alone do not change quality.
+- The speedup compares equal work, not equal quality, so it understates the advantage of islands.
+
+All runs stop after a fixed number of generations, so they are not converged and the distances are far from optimal.
+
+## Limitations
+
+- All tests ran on one 2-core laptop. Scaling beyond 4 workers was not tested.
+- The problem sizes are smaller than the original proposal (5,000–10,000 cities, 10,000+ individuals per island).
+- Migration uses blocking `MPI_Sendrecv`. Each exchange is one small route every 25 generations, so non-blocking communication would have nothing to overlap.
+- The Godot visualization is a demonstration and is not part of the performance results.
+
+## Repository structure
 
 ```text
 HamsterHoard/
-├── engine/
-│   ├── CMakeLists.txt
-│   └── source files
-├── godot/
-│   ├── project.godot
-│   ├── scenes/
-│   └── scripts/
-├── benchmark/
-│   └── benchmark scripts
+├── engine/                  C++ engine (CMakeLists.txt, src/)
+├── godot/                   Godot 4.7 project (scenes/, scripts/, assets/)
+├── benchmark/               run_benchmark.ps1, run_benchmark_large.ps1
 ├── results/
-│   ├── CSV files
-│   └── performance graphs
+│   ├── big/                 Benchmark A data and graphs
+│   ├── large/               Benchmark B data and graphs
+│   └── old/                 early benchmark runs (archived)
 ├── docs/
+│   └── images/              HamsterHoard.gif, island_ring_illust.png
+├── make_graphs.py           builds graphs and summary CSV from raw results
 ├── README.md
 └── .gitignore
 ```
 
-The exact folder structure may vary depending on the final project organization.
+## Author
 
-## Future Improvements
+★ **Batool Kazmi** / **@del-b2l** (23K-0672)
 
-- Improve parallel scalability
-- Optimize MPI migration
-- Improve visualization performance
-- Add more benchmark workloads
-- Explore alternative Genetic Algorithm operators
+★ CS 3006 Parallel and Distributed Computing, FAST-NUCES Karachi
 
-## Authors
-
-HamsterHoard was developed as a university parallel-computing project.
-
-**Team members:**
-- Me
-- Myself
-- I
+★ Instructor: Mr. Muhammad Kashif
 
 ## License
 
-This project was developed for educational purposes.
+Developed for educational purposes.
