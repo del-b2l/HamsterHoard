@@ -6,6 +6,10 @@ godot/user://
 results/*.csv
 .vscode/
 
+# Docs
+*.pdf
+library_usage.md
+
 # Compiled output
 *.exe
 *.obj

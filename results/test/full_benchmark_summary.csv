@@ -1,0 +1,4 @@
+﻿"mpi_ranks","threads_per_rank","total_workers","total_population","population_per_rank","repetitions","mean_time_s","median_time_s","std_dev_s","speedup","efficiency_percent","mean_best_distance"
+"1","1","1","300","300","5","1.842908","1.81336","0.096532","1","100","9933.592"
+"1","2","2","300","300","5","1.022252","1.01164","0.055676","1.8028","90.14","10107.308"
+"4","1","4","300","75","5","0.691799","0.674792","0.058148","2.6639","66.6","8441.47"
